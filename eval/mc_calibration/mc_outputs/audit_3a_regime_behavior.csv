@@ -1,0 +1,5 @@
+test,rule,first_20d_alert_rate_pct,full_40d_alert_rate_pct,days_21_to_40_alert_rate_pct
+Regime_2x_Volatility,EWMA_OLD_CAL,7.856,5.2235,2.591
+Regime_2x_Volatility,EWMA_REC_CAL,8.401,5.639,2.877
+Isolated_6s_Shock,EWMA_OLD_CAL,99.6,20.8,0.186
+Isolated_6s_Shock,EWMA_REC_CAL,99.6,21.872,0.192

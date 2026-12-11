@@ -1,0 +1,1465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Equity Anomaly Surveillance</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+    (function initTheme() {
+      const saved = localStorage.getItem('spc_theme');
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+    })();
+  </script>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-surface: #ffffff;
+      --bg-subtle: #f8fafc;
+      --bg-hover: #e2e8f0;
+      --border: #cbd5e1;
+      --border-strong: #94a3b8;
+      --text-primary: #09090b;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent: #64b80b;
+      --accent-hover: #569e09;
+      --accent-bright: #71c910;
+      --accent-soft: rgba(113, 201, 16, 0.12);
+      --accent-border: #64b80b;
+      --accent-text: #3f7805;
+      --accent-on: #09090b;
+      --pos: #4d9107;
+      --pos-bg: rgba(113, 201, 16, 0.10);
+      --pos-border: rgba(100, 184, 11, 0.40);
+      --neg: #dc2626;
+      --neg-bg: #fef2f2;
+      --neg-border: #fca5a5;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --tip-bg: #09090b;
+      --tip-text: #ffffff;
+      --tip-muted: #d4d4d8;
+    }
+
+    html.dark {
+      --bg-page: #000000;
+      --bg-surface: #0f0f11;
+      --bg-subtle: #18181b;
+      --bg-hover: #27272a;
+      --border: #27272a;
+      --border-strong: #3f3f46;
+      --text-primary: #ffffff;
+      --text-secondary: #d4d4d8;
+      --text-muted: #a1a1aa;
+      --accent: #71c910;
+      --accent-hover: #77d611;
+      --accent-bright: #77d611;
+      --accent-soft: rgba(119, 214, 17, 0.14);
+      --accent-border: #71c910;
+      --accent-text: #77d611;
+      --accent-on: #000000;
+      --pos: #77d611;
+      --pos-bg: rgba(119, 214, 17, 0.12);
+      --pos-border: rgba(119, 214, 17, 0.40);
+      --neg: #fb7185;
+      --neg-bg: rgba(244, 63, 94, 0.14);
+      --neg-border: rgba(251, 113, 133, 0.40);
+      --warn: #fbbf24;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --warn-border: rgba(251, 191, 36, 0.40);
+      --tip-bg: #18181b;
+      --tip-text: #ffffff;
+      --tip-muted: #d4d4d8;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    .tabular { font-variant-numeric: tabular-nums; }
+    .surface {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+    html.dark .surface {
+      box-shadow: none;
+    }
+    .subtle-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border);
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      color: var(--accent-on);
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) { background-color: var(--accent-hover); }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .chip-btn {
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .chip-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
+
+    .range-btn {
+      color: var(--text-secondary);
+      border: 1px solid transparent;
+    }
+    .range-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-primary);
+    }
+    .range-btn.active {
+      background-color: var(--accent-soft);
+      color: var(--accent-text);
+      border-color: var(--accent-border);
+      font-weight: 600;
+    }
+
+    .chart-tab {
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+    }
+    .chart-tab:hover { color: var(--text-primary); }
+    .chart-tab.active {
+      color: var(--accent-text);
+      border-bottom-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .help-dot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--text-muted);
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-surface);
+      cursor: help;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .help-dot:hover, .help-dot:focus {
+      color: var(--accent-text);
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      outline: none;
+    }
+
+    .date-input {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+      color-scheme: light;
+    }
+    html.dark .date-input { color-scheme: dark; }
+
+    #tickerInput:focus, .date-input:focus {
+      outline: none;
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px rgba(113, 201, 16, 0.22);
+    }
+
+    .episode-row {
+      border: 1px solid var(--border);
+      background-color: var(--bg-surface);
+    }
+    .episode-row:hover {
+      border-color: var(--border-strong);
+      background-color: var(--bg-subtle);
+    }
+    .episode-row.selected {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9999px; }
+
+    #floatingTip {
+      position: fixed;
+      z-index: 60;
+      max-width: 310px;
+      background-color: var(--tip-bg);
+      color: var(--tip-text);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    #floatingTip.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased">
+
+  <!-- Screener-style Top Navigation Bar -->
+  <nav class="sticky top-0 z-30 surface border-x-0 border-t-0">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <!-- Brand + Search -->
+      <div class="flex items-center gap-4 min-w-0 flex-1">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+            <path d="M1.5 12.5L5.5 8.5L9.5 11L16.5 4" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M1.5 5H16.5" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="2 2"/>
+            <path d="M1.5 14.5H16.5" stroke="var(--border-strong)" stroke-width="1" stroke-dasharray="2 2"/>
+          </svg>
+          <span class="text-sm font-semibold tracking-tight hidden sm:inline" style="color: var(--text-primary);">Equity Surveillance</span>
+          <span class="hidden md:inline-block text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded" style="background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-muted);">SPC</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-1 max-w-md">
+          <div class="relative flex-1">
+            <input
+              id="tickerInput"
+              type="text"
+              value="NVDA"
+              placeholder="Search ticker (NVDA, RELIANCE.NS, AAPL...)"
+              class="w-full rounded-md px-3 py-1.5 text-sm uppercase tracking-wide focus:outline-none"
+              style="background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-primary);"
+            />
+          </div>
+          <button
+            id="analyzeBtn"
+            onclick="runAnalysis()"
+            class="btn-primary text-xs font-medium px-3.5 py-2 rounded-md transition shrink-0"
+          >
+            Analyze
+          </button>
+        </div>
+
+        <!-- Quick Tickers -->
+        <div class="hidden xl:flex items-center gap-1.5">
+          <button onclick="quickAnalyze('NVDA')" class="chip-btn text-[11px] font-medium px-2.5 py-1 rounded-md transition">NVDA</button>
+          <button onclick="quickAnalyze('AAPL')" class="chip-btn text-[11px] font-medium px-2.5 py-1 rounded-md transition">AAPL</button>
+          <button onclick="quickAnalyze('RELIANCE.NS')" class="chip-btn text-[11px] font-medium px-2.5 py-1 rounded-md transition">RELIANCE.NS</button>
+          <button onclick="quickAnalyze('TCS.NS')" class="chip-btn text-[11px] font-medium px-2.5 py-1 rounded-md transition">TCS.NS</button>
+        </div>
+      </div>
+
+      <!-- Right Controls: System Info (?) + Light/Dark Toggle -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          id="systemInfoDot"
+          type="button"
+          class="chip-btn inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-md transition"
+          data-tip-title="System Status"
+          data-tip="Checking backend health..."
+        >
+          <span id="healthStatusDot" class="h-1.5 w-1.5 rounded-full" style="background: var(--pos);"></span>
+          <span class="hidden sm:inline text-[11px] font-medium">System</span>
+          <span class="help-dot !w-3.5 !h-3.5 !text-[9px]">?</span>
+        </button>
+
+        <button
+          id="themeToggleBtn"
+          onclick="toggleTheme()"
+          type="button"
+          class="chip-btn inline-flex items-center justify-center h-8 w-8 rounded-md transition"
+          title="Toggle light / dark theme"
+          aria-label="Toggle theme"
+        >
+          <svg id="iconMoon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+          <svg id="iconSun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4"/>
+            <path stroke-linecap="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Error Banner -->
+    <div id="errorBanner" class="hidden rounded-lg px-4 py-3 text-xs font-medium" style="background: var(--neg-bg); border: 1px solid var(--neg-border); color: var(--neg);"></div>
+
+    <!-- Screener-style Company Header + Key Ratios Card -->
+    <section class="surface rounded-lg p-5">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4" style="border-bottom: 1px solid var(--border);">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 id="companyTitle" class="text-2xl font-bold tracking-tight">--</h1>
+            <span id="tickerBadge" class="text-xs font-mono font-medium px-2 py-0.5 rounded" style="background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-secondary);">--</span>
+            <span id="exchangeMeta" class="text-xs" style="color: var(--text-muted);">--</span>
+          </div>
+          <p id="windowSubtitle" class="text-xs mt-1 tabular" style="color: var(--text-muted);">Loading market history...</p>
+        </div>
+
+        <div class="flex items-baseline gap-3 tabular">
+          <div id="latestPrice" class="text-2xl font-bold">--</div>
+          <div id="periodChange" class="text-sm font-semibold">--</div>
+        </div>
+      </div>
+
+      <!-- Compact 4-Ratio Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
+        <div class="subtle-box rounded-md px-3.5 py-2.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-medium" style="color: var(--text-muted);">Monitored Window</span>
+            <button id="tipDays" type="button" class="help-dot" data-tip-title="Monitored Trading Days" data-tip="Days evaluated after the 120-trading-day causal warmup period used to establish rolling beta and volatility baselines.">?</button>
+          </div>
+          <div id="kpiDays" class="text-lg font-semibold tabular mt-1">--</div>
+          <div id="kpiBenchmark" class="text-[11px] mt-0.5 truncate" style="color: var(--text-muted);">Benchmark: --</div>
+        </div>
+
+        <div class="subtle-box rounded-md px-3.5 py-2.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-medium" style="color: var(--text-muted);">Extreme Shock Rate</span>
+            <button id="tipSelectivity" type="button" class="help-dot" data-tip-title="Extreme Shock Rate (Rule 1)" data-tip="Share of trading days where the market-adjusted return broke outside its calibrated 3.21σ control band. Low rates (~1–3%) confirm selective signal filtering rather than noisy alerts.">?</button>
+          </div>
+          <div id="kpiSelectivity" class="text-lg font-semibold tabular mt-1">--</div>
+          <div id="kpiPrimary" class="text-[11px] mt-0.5 truncate" style="color: var(--text-muted);">All primary signals: --</div>
+        </div>
+
+        <div class="subtle-box rounded-md px-3.5 py-2.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-medium" style="color: var(--text-muted);">Shock Episodes</span>
+            <button id="tipEpisodes" type="button" class="help-dot" data-tip-title="Grouped Shock Episodes" data-tip="Consecutive or clustered anomaly days merged into single market events so multi-day selloffs or rallies are investigated once instead of firing duplicate alerts.">?</button>
+          </div>
+          <div id="kpiEpisodes" class="text-lg font-semibold tabular mt-1">--</div>
+          <div id="kpiHighCrit" class="text-[11px] mt-0.5 truncate" style="color: var(--text-muted);">Major (High/Critical): --</div>
+        </div>
+
+        <div class="subtle-box rounded-md px-3.5 py-2.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-medium" style="color: var(--text-muted);">Rolling Market Beta</span>
+            <button id="tipBeta" type="button" class="help-dot" data-tip-title="60-Day Lagged Beta" data-tip="Measures how strongly the stock tracks its benchmark index over the prior 60 trading days. Subtracting Beta × Index Return removes market-wide crashes so only company-specific moves trigger alerts.">?</button>
+          </div>
+          <div id="kpiBeta" class="text-lg font-semibold tabular mt-1">--</div>
+          <div id="kpiEngineMeta" class="text-[11px] mt-0.5 truncate" style="color: var(--text-muted);">60-day causal sensitivity</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Chart + Episodes Grid -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: Chart Panel -->
+      <div class="lg:col-span-8 surface rounded-lg p-5 flex flex-col">
+        <!-- Chart Tabs + Chart Guide (?) -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3" style="border-bottom: 1px solid var(--border);">
+          <div class="flex items-center gap-5">
+            <button id="tabPrice" onclick="switchChart('price')" class="chart-tab active pb-2 -mb-[13px] text-xs transition">
+              Price
+            </button>
+            <button id="tabIChart" onclick="switchChart('ichart')" class="chart-tab pb-2 -mb-[13px] text-xs transition">
+              Abnormal Moves (I-Chart)
+            </button>
+            <button id="tabEwma" onclick="switchChart('ewma')" class="chart-tab pb-2 -mb-[13px] text-xs transition">
+              Sustained Drift (EWMA)
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-[11px]" style="color: var(--text-muted);">
+            <span>Click a marked point to inspect cause</span>
+            <button id="chartHelpDot" type="button" class="help-dot" data-tip-title="Price Chart & Anomaly Pins" data-tip="Plots adjusted daily closing price. Marked pins highlight statistically abnormal company-specific moves after stripping out broad market swings — red = Critical, yellow = High, green = Normal severity. Click any pin to inspect verified filings and news.">?</button>
+          </div>
+        </div>
+
+        <!-- Screener-style Range Selector + Custom From/To Dates -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 py-3">
+          <div class="flex items-center gap-1">
+            <button data-range="3M" onclick="setRange('3M')" class="range-btn text-xs px-2.5 py-1 rounded-md transition">3M</button>
+            <button data-range="1Y" onclick="setRange('1Y')" class="range-btn text-xs px-2.5 py-1 rounded-md transition">1Y</button>
+            <button data-range="2Y" onclick="setRange('2Y')" class="range-btn active text-xs px-2.5 py-1 rounded-md transition">2Y</button>
+            <button data-range="5Y" onclick="setRange('5Y')" class="range-btn text-xs px-2.5 py-1 rounded-md transition">5Y</button>
+            <button data-range="10Y" onclick="setRange('10Y')" class="range-btn text-xs px-2.5 py-1 rounded-md transition">10Y</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <input id="startDateInput" type="date" class="date-input rounded-md px-2 py-1 text-[11px] font-mono tabular focus:outline-none" aria-label="Start date" />
+            <span class="text-[11px]" style="color: var(--text-muted);">to</span>
+            <input id="endDateInput" type="date" class="date-input rounded-md px-2 py-1 text-[11px] font-mono tabular focus:outline-none" aria-label="End date" />
+            <button id="applyRangeBtn" onclick="applyCustomRange()" class="chip-btn text-[11px] font-medium px-2.5 py-1 rounded-md transition disabled:opacity-50 disabled:cursor-not-allowed">Apply</button>
+            <button type="button" class="help-dot" data-tip-title="Custom Date Range" data-tip="Pick any historical start and end date. The engine automatically fetches an extra ~6 months of prior history behind the scenes so the 120-trading-day statistical baseline stays accurate on day one.">?</button>
+          </div>
+        </div>
+
+        <!-- Custom Chart Legend -->
+        <div id="chartLegend" class="flex flex-wrap items-center gap-x-4 gap-y-1 pb-2 text-[11px]" style="color: var(--text-muted);"></div>
+
+        <!-- Chart Canvas -->
+        <div class="relative h-[365px] w-full">
+          <canvas id="spcChart"></canvas>
+          <div id="chartLoading" class="hidden absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-md" style="background: var(--bg-subtle); border: 1px dashed var(--border);">
+            <div class="h-6 w-6 rounded-full border-2 animate-spin" style="border-color: var(--border-strong); border-top-color: var(--accent);"></div>
+            <div id="chartLoadingText" class="text-xs font-mono" style="color: var(--text-muted);">Loading market series...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Episodes Panel -->
+      <div class="lg:col-span-4 surface rounded-lg p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2 pb-3 mb-3" style="border-bottom: 1px solid var(--border);">
+          <div class="flex items-center gap-1.5">
+            <h2 class="text-sm font-semibold">Anomaly Episodes</h2>
+            <button type="button" class="help-dot" data-tip-title="Detected Episodes" data-tip="Each card groups consecutive abnormal trading days into one event. The percentage shown is the peak market-adjusted move (residual), and the σ value shows how extreme it was relative to the stock's recent volatility.">?</button>
+          </div>
+          <span id="episodesCountLabel" class="text-[11px] tabular" style="color: var(--text-muted);">Newest first</span>
+        </div>
+
+        <div id="episodesList" class="space-y-2 overflow-y-auto max-h-[425px] pr-1 custom-scroll">
+          <div class="text-xs py-12 text-center" style="color: var(--text-muted);">Run analysis to inspect detected episodes.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom: Event Attribution & Evidence Panel -->
+    <section id="attributionPanel" class="surface rounded-lg p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4" style="border-bottom: 1px solid var(--border);">
+        <div class="flex items-center gap-2">
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h2 class="text-sm font-semibold">Event Attribution &amp; Verified Sources</h2>
+              <button type="button" class="help-dot" data-tip-title="Auditable Root-Cause Attribution" data-tip="Searches only official filings (SEC EDGAR / BSE) and financial news published inside a strict window around the anomaly date. A two-layer verifier checks that every URL, date, and verbatim quote matches retrieved evidence before displaying it.">?</button>
+            </div>
+            <p id="attrSubtitle" class="text-xs mt-0.5 tabular" style="color: var(--text-muted);">Select an episode above or click a marked point on the chart to investigate.</p>
+          </div>
+        </div>
+
+        <div id="attrHeaderActions" class="hidden flex items-center gap-2">
+          <button
+            id="runDetailsDot"
+            type="button"
+            class="chip-btn inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-md transition"
+            data-tip-title="Pipeline & Cost Details"
+            data-tip=""
+          >
+            <span id="cacheStatusLabel">Live</span>
+            <span class="help-dot !w-3.5 !h-3.5 !text-[9px]">?</span>
+          </button>
+          <button
+            onclick="refreshSelectedEpisode()"
+            class="chip-btn text-[11px] font-medium px-2.5 py-1 rounded-md transition"
+            title="Bypass cache and run fresh retrieval + verification"
+          >
+            ↻ Re-run Live
+          </button>
+        </div>
+      </div>
+
+      <div id="attrBody" class="text-xs py-4" style="color: var(--text-muted);">
+        No episode selected yet.
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Global Floating Tooltip (never clipped by scroll containers or edges) -->
+  <div id="floatingTip" role="tooltip"></div>
+
+  <script>
+    let currentData = null;
+    let currentChartMode = 'price';
+    let spcChartInstance = null;
+    let selectedEpisodeId = null;
+    let currentRange = '2Y';
+
+    const RULE_INFO = {
+      RULE_1_SHOCK: {
+        label: 'Extreme Shock',
+        tip: 'Rule 1 Shock: Single-day market-adjusted residual exceeded the calibrated 3.21σ control limit.',
+      },
+      MR_VOL_BREAK: {
+        label: 'Volatility Jump',
+        tip: 'Moving-Range Break: Day-to-day residual swing jumped beyond the calibrated 4.45σ moving-range limit.',
+      },
+      EWMA_DRIFT: {
+        label: 'Sustained Drift',
+        tip: 'Recursive EWMA Breakout: Persistent multi-day directional drift broke outside its dynamic control band.',
+      },
+      VOL_BREAKOUT: {
+        label: 'Volume Surge',
+        tip: 'Volume Confirmation: Trading volume spiked significantly above its lagged 60-day log-volume baseline.',
+      },
+      NELSON_R2_RUN9: {
+        label: '9-Day Run',
+        tip: 'Nelson Rule 2: 9 or more consecutive trading days with residuals strictly on the same side of the zero residual centerline.',
+      },
+      NELSON_R5_WECO_R2: {
+        label: '2-of-3 Cluster',
+        tip: 'Current-exceedance-gated Nelson Rule 5: At least 2 of 3 consecutive days exceeded 2σ on the same side, including today.',
+      },
+      NELSON_R6_WECO_R3: {
+        label: '4-of-5 Tilt',
+        tip: 'Nelson Rule 6: At least 4 of 5 consecutive days exceeded 1σ on the same side, flagging directional persistence.',
+      },
+    };
+
+    const CATEGORY_LABELS = {
+      EARNINGS_GUIDANCE: 'Earnings & Guidance',
+      REGULATORY_LEGAL: 'Regulatory & Legal',
+      M_AND_A_CORPORATE_ACTION: 'M&A / Corporate Action',
+      LEADERSHIP_GOVERNANCE: 'Leadership & Governance',
+      ANALYST_RATING: 'Analyst Coverage',
+      MACRO_SECTOR_SPILLOVER: 'Sector & Macro',
+      UNATTRIBUTED: 'Unattributed',
+    };
+
+    const STATUS_LABELS = {
+      ATTRIBUTED: 'Attributed',
+      PARTIALLY_ATTRIBUTED: 'Partially Attributed',
+      UNATTRIBUTED_ANOMALY: 'Unattributed',
+    };
+
+    const CHART_TIPS = {
+      price: {
+        title: 'Price Chart & Anomaly Pins',
+        body: 'Plots adjusted daily closing price. Marked pins highlight statistically abnormal company-specific moves after stripping out broad market swings — red = Critical, yellow = High, green = Normal severity. Click any pin to inspect verified filings and news.',
+      },
+      ichart: {
+        title: 'Abnormal Moves (I-Chart)',
+        body: 'Plots daily market-adjusted residuals: e(t) = r_stock(t) − β(t−1) · r_benchmark(t). Dashed red lines are calibrated winsorized control bands (k = 3.206). Pins mark flagged breaches (red = Critical, yellow = High, green = Normal). Click any pin to inspect cause.',
+      },
+      ewma: {
+        title: 'Sustained Drift (Recursive EWMA)',
+        body: 'Plots an exponentially weighted moving average (λ = 0.20) of residuals against recursive variance bands (L = 3.186). Pins mark sustained drift breaches (red = Critical, yellow = High, green = Normal). Click any pin to inspect cause.',
+      },
+    };
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function safeUrl(url) {
+      const s = String(url ?? '').trim();
+      return (s.startsWith('https://') || s.startsWith('http://')) ? s : '#';
+    }
+
+    function currencyPrefix(exchange) {
+      return (exchange === 'NSE' || exchange === 'BSE') ? '₹' : '$';
+    }
+
+    function formatPrice(val, exchange) {
+      if (val === null || val === undefined || !Number.isFinite(Number(val))) return '--';
+      return `${currencyPrefix(exchange)}${Number(val).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function isDarkMode() {
+      return document.documentElement.classList.contains('dark');
+    }
+
+    function toggleTheme() {
+      const nextDark = !isDarkMode();
+      document.documentElement.classList.toggle('dark', nextDark);
+      localStorage.setItem('spc_theme', nextDark ? 'dark' : 'light');
+      if (currentData) renderChart();
+    }
+
+    /* ---------- Global Delegated Tooltip Engine ---------- */
+    const tipEl = document.getElementById('floatingTip');
+    let activeTipTarget = null;
+
+    function positionTooltip(target) {
+      const rect = target.getBoundingClientRect();
+      const pad = 12;
+      const tipRect = tipEl.getBoundingClientRect();
+
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(pad, Math.min(left, window.innerWidth - tipRect.width - pad));
+
+      let top = rect.bottom + 8;
+      if (top + tipRect.height > window.innerHeight - pad) {
+        top = rect.top - tipRect.height - 8;
+      }
+      top = Math.max(pad, top);
+
+      tipEl.style.left = `${Math.round(left)}px`;
+      tipEl.style.top = `${Math.round(top)}px`;
+    }
+
+    function showTooltip(target) {
+      const body = target.getAttribute('data-tip');
+      if (!body) return;
+      const title = target.getAttribute('data-tip-title') || '';
+      activeTipTarget = target;
+      tipEl.innerHTML = (title
+        ? `<div class="font-semibold text-[11.5px] mb-1">${escapeHtml(title)}</div>`
+        : '') + `<div style="color: var(--tip-muted);">${escapeHtml(body).replace(/\n/g, '<br/>')}</div>`;
+      tipEl.classList.add('visible');
+      positionTooltip(target);
+    }
+
+    function hideTooltip() {
+      activeTipTarget = null;
+      tipEl.classList.remove('visible');
+    }
+
+    document.addEventListener('mouseover', (e) => {
+      const target = e.target.closest('[data-tip]');
+      if (target && target !== activeTipTarget) showTooltip(target);
+    });
+    document.addEventListener('mouseout', (e) => {
+      if (!activeTipTarget) return;
+      const related = e.relatedTarget;
+      if (!related || !activeTipTarget.contains(related)) hideTooltip();
+    });
+    document.addEventListener('focusin', (e) => {
+      const target = e.target.closest('[data-tip]');
+      if (target) showTooltip(target);
+    });
+    document.addEventListener('focusout', (e) => {
+      if (activeTipTarget && e.target.closest('[data-tip]') === activeTipTarget) hideTooltip();
+    });
+    window.addEventListener('scroll', () => { if (activeTipTarget) hideTooltip(); }, true);
+
+    /* ---------- System Health ---------- */
+    async function loadHealth() {
+      const btn = document.getElementById('systemInfoDot');
+      const dot = document.getElementById('healthStatusDot');
+      try {
+        const res = await fetch('/api/health');
+        const h = await res.json();
+        dot.style.background = 'var(--pos)';
+        btn.setAttribute('data-tip-title', 'Engine & Infrastructure');
+        btn.setAttribute(
+          'data-tip',
+          `Calibration Profile: ${h.calibration_version} (${h.param_hash})\n` +
+          `LLM Route: ${h.genai_backend} / ${h.gemini_model}\n` +
+          `Warehouse: ${h.bq_project}.${h.bq_dataset}\n` +
+          `Memory Footprint: ${h.process_rss_mb} MB RSS\n` +
+          `L1 Attribution Cache: ${h.l1_cached_attributions} entries`
+        );
+      } catch {
+        dot.style.background = 'var(--neg)';
+        btn.setAttribute('data-tip-title', 'System Status');
+        btn.setAttribute('data-tip', 'Unable to reach /api/health.');
+      }
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorBanner');
+      if (!msg) { el.classList.add('hidden'); return; }
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function updateRangeButtons(activeKey) {
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.range === activeKey);
+      });
+    }
+
+    function setRange(rangeKey) {
+      currentRange = rangeKey;
+      updateRangeButtons(rangeKey);
+      runAnalysis({ range_key: rangeKey });
+    }
+
+    function applyCustomRange() {
+      const startDate = document.getElementById('startDateInput').value;
+      const endDate = document.getElementById('endDateInput').value;
+      if (!startDate || !endDate) {
+        showError('Select both a start date and an end date.');
+        return;
+      }
+      currentRange = 'CUSTOM';
+      updateRangeButtons(null);
+      runAnalysis({ range_key: 'CUSTOM', start_date: startDate, end_date: endDate });
+    }
+
+    function quickAnalyze(ticker) {
+      document.getElementById('tickerInput').value = ticker;
+      if (currentRange === 'CUSTOM') {
+        const s = document.getElementById('startDateInput').value;
+        const e = document.getElementById('endDateInput').value;
+        runAnalysis({ range_key: 'CUSTOM', start_date: s, end_date: e });
+      } else {
+        runAnalysis({ range_key: currentRange });
+      }
+    }
+
+    let activeAnalysisController = null;
+
+    function setAnalysisLoading(isLoading, label = '') {
+      const analyzeBtn = document.getElementById('analyzeBtn');
+      const applyBtn = document.getElementById('applyRangeBtn');
+      const chartCanvas = document.getElementById('spcChart');
+      const chartLegend = document.getElementById('chartLegend');
+      const chartLoading = document.getElementById('chartLoading');
+      const chartLoadingText = document.getElementById('chartLoadingText');
+
+      analyzeBtn.disabled = isLoading;
+      analyzeBtn.textContent = isLoading ? 'Analyzing...' : 'Analyze';
+      if (applyBtn) applyBtn.disabled = isLoading;
+      document.querySelectorAll('.range-btn').forEach(b => { b.disabled = isLoading; });
+
+      if (isLoading) {
+        if (spcChartInstance) {
+          spcChartInstance.destroy();
+          spcChartInstance = null;
+        }
+        chartCanvas.classList.add('hidden');
+        chartLegend.classList.add('hidden');
+        chartLoadingText.textContent = label || 'Loading market series...';
+        chartLoading.classList.remove('hidden');
+
+        document.getElementById('episodesCountLabel').textContent = 'Updating...';
+        document.getElementById('episodesList').innerHTML =
+          '<div class="text-xs py-12 text-center font-mono" style="color: var(--text-muted);">Scanning anomaly episodes...</div>';
+      } else {
+        chartLoading.classList.add('hidden');
+        chartCanvas.classList.remove('hidden');
+        chartLegend.classList.remove('hidden');
+      }
+    }
+
+    async function runAnalysis(rangePayload = null) {
+      const ticker = document.getElementById('tickerInput').value.trim().toUpperCase();
+      if (!ticker) return;
+      showError(null);
+
+      const payload = { ticker, ...(rangePayload || (currentRange === 'CUSTOM'
+        ? {
+            range_key: 'CUSTOM',
+            start_date: document.getElementById('startDateInput').value || null,
+            end_date: document.getElementById('endDateInput').value || null,
+          }
+        : { range_key: currentRange })) };
+
+      if (activeAnalysisController) activeAnalysisController.abort();
+      const controller = new AbortController();
+      activeAnalysisController = controller;
+
+      const rangeDesc = payload.range_key === 'CUSTOM' && payload.start_date && payload.end_date
+        ? `${payload.start_date} → ${payload.end_date}`
+        : payload.range_key;
+      setAnalysisLoading(true, `Analyzing ${ticker} (${rangeDesc})...`);
+
+      try {
+        const res = await fetch('/api/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Analysis failed');
+
+        currentData = data;
+        selectedEpisodeId = null;
+
+        if (data.window) {
+          document.getElementById('startDateInput').value = data.window.start_date;
+          document.getElementById('endDateInput').value = data.window.end_date;
+        }
+        updateRangeButtons(data.range_key === 'CUSTOM' ? null : data.range_key);
+
+        setAnalysisLoading(false);
+        renderOverview(data);
+        renderChart();
+        renderEpisodes(data.episodes);
+        loadHealth();
+
+        document.getElementById('attrHeaderActions').classList.add('hidden');
+        document.getElementById('attrSubtitle').textContent =
+          `Select any of the ${data.episodes.length} detected episodes for ${data.ticker} to verify official filings and news.`;
+        document.getElementById('attrBody').innerHTML =
+          '<div class="text-xs py-3" style="color: var(--text-muted);">Click an episode card on the right or a marked point on the chart to inspect its verified root-cause brief.</div>';
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        setAnalysisLoading(false);
+        showError(err.message);
+        if (currentData) {
+          renderChart();
+          renderEpisodes(currentData.episodes);
+        }
+      } finally {
+        if (activeAnalysisController === controller) {
+          activeAnalysisController = null;
+        }
+      }
+    }
+
+    function renderOverview(data) {
+      const s = data.summary;
+      const closes = (data.series.stock_close || []).filter(v => v !== null && Number.isFinite(v));
+      const betas = (data.series.rolling_beta || []).filter(v => v !== null && Number.isFinite(v));
+
+      document.getElementById('companyTitle').textContent = data.company_name || data.ticker;
+      document.getElementById('tickerBadge').textContent = data.ticker;
+      document.getElementById('exchangeMeta').textContent = `${data.exchange} · Benchmark ${data.benchmark_ticker}`;
+
+      const startDt = data.window?.start_date || data.series.dates[0] || '';
+      const endDt = data.window?.end_date || data.series.dates[data.series.dates.length - 1] || '';
+      document.getElementById('windowSubtitle').textContent =
+        `${startDt} to ${endDt} · ${s.monitored_days} trading days monitored`;
+
+      if (closes.length) {
+        const firstC = closes[0];
+        const lastC = closes[closes.length - 1];
+        const pct = firstC ? ((lastC - firstC) / firstC) * 100 : 0;
+        const sign = pct >= 0 ? '+' : '';
+        document.getElementById('latestPrice').textContent = formatPrice(lastC, data.exchange);
+        const chgEl = document.getElementById('periodChange');
+        chgEl.textContent = `${sign}${pct.toFixed(2)}% (${data.range_key === 'CUSTOM' ? 'Range' : data.range_key})`;
+        chgEl.style.color = pct >= 0 ? 'var(--pos)' : 'var(--neg)';
+      } else {
+        document.getElementById('latestPrice').textContent = '--';
+        document.getElementById('periodChange').textContent = '--';
+      }
+
+      document.getElementById('kpiDays').textContent = s.monitored_days.toLocaleString();
+      document.getElementById('kpiBenchmark').textContent = `Adjusted vs ${data.benchmark_ticker}`;
+      document.getElementById('tipDays').setAttribute(
+        'data-tip',
+        `Window: ${startDt} to ${endDt} (${s.monitored_days} days).\n` +
+        `Preceded by a 120-trading-day causal warmup.\n` +
+        `Delta synced from Yahoo Finance: +${data.rows_synced.stock} stock rows, +${data.rows_synced.benchmark} benchmark rows.`
+      );
+
+      document.getElementById('kpiSelectivity').textContent = `${s.rule1_selectivity_pct}%`;
+      document.getElementById('kpiPrimary').textContent = `${s.rule1_shocks} shock days · ${s.primary_alerts} primary alerts`;
+      document.getElementById('tipSelectivity').setAttribute(
+        'data-tip',
+        `Observed Rule-1 alert rate: ${s.rule1_selectivity_pct}% (${s.rule1_shocks}/${s.monitored_days} days).\n` +
+        `Primary bundle rate: ${s.primary_selectivity_pct}% (${s.primary_alerts}/${s.monitored_days} days).\n` +
+        `Note: Observed trigger selectivity is not a false-positive rate.`
+      );
+
+      document.getElementById('kpiEpisodes').textContent = s.episode_count;
+      document.getElementById('kpiHighCrit').textContent = `${s.high_critical_episodes} High / Critical`;
+
+      const latestBeta = betas.length ? betas[betas.length - 1] : null;
+      document.getElementById('kpiBeta').textContent = latestBeta !== null ? `${latestBeta.toFixed(2)}×` : '--';
+      document.getElementById('kpiEngineMeta').textContent = `Computed in ${s.analyze_latency_ms} ms`;
+      document.getElementById('tipBeta').setAttribute(
+        'data-tip',
+        `Latest 60-day lagged CAPM beta vs ${data.benchmark_ticker}: ${latestBeta !== null ? latestBeta.toFixed(3) : 'N/A'}.\n` +
+        `Engine latency: ${s.analyze_latency_ms} ms | Process RSS: ${s.process_rss_mb} MB.\n` +
+        `Profile: ${data.profile_metadata.calibration_version} (hash ${data.profile_metadata.param_hash}).`
+      );
+    }
+
+    function switchChart(mode) {
+      currentChartMode = mode;
+      ['price', 'ichart', 'ewma'].forEach(m => {
+        const id = m === 'price' ? 'tabPrice' : m === 'ichart' ? 'tabIChart' : 'tabEwma';
+        document.getElementById(id).classList.toggle('active', m === mode);
+      });
+      const meta = CHART_TIPS[mode];
+      const dot = document.getElementById('chartHelpDot');
+      dot.setAttribute('data-tip-title', meta.title);
+      dot.setAttribute('data-tip', meta.body);
+      if (!activeAnalysisController) renderChart();
+    }
+
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    function formatChartDate(iso, totalPoints) {
+      if (!iso || iso.length < 10) return iso || '';
+      const [y, m, d] = iso.split('-');
+      const mon = MONTHS[Number(m) - 1] || m;
+      const yr = y.slice(2);
+      if (totalPoints <= 90) return `${Number(d)} ${mon}`;
+      if (totalPoints <= 550) return `${Number(d)} ${mon} '${yr}`;
+      return `${mon} '${yr}`;
+    }
+
+    const crosshairPlugin = {
+      id: 'spcCrosshair',
+      afterDatasetsDraw(chart) {
+        const active = chart.tooltip && chart.tooltip.getActiveElements ? chart.tooltip.getActiveElements() : [];
+        if (!active.length) return;
+        const { ctx, chartArea } = chart;
+        const x = active[0].element.x;
+        if (x < chartArea.left || x > chartArea.right) return;
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([3, 3]);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = isDarkMode() ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.20)';
+        ctx.moveTo(x, chartArea.top);
+        ctx.lineTo(x, chartArea.bottom);
+        ctx.stroke();
+        ctx.restore();
+      },
+    };
+
+    function renderChartLegend(mode, curr, dark) {
+      const el = document.getElementById('chartLegend');
+      if (!el) return;
+      const accent = dark ? '#77d611' : '#64b80b';
+      const crit = dark ? '#ff4d6d' : '#dc2626';
+      const high = dark ? '#facc15' : '#d97706';
+
+      const lineItem = (color, label, dashed = false) =>
+        `<span class="inline-flex items-center gap-1.5">` +
+        `<span class="inline-block w-3.5 h-0" style="border-top: 2px ${dashed ? 'dashed' : 'solid'} ${color};"></span>` +
+        `<span>${escapeHtml(label)}</span></span>`;
+
+      const dotItem = (color, label) =>
+        `<span class="inline-flex items-center gap-1.5">` +
+        `<span class="inline-block w-2.5 h-2.5 rounded-full" style="background: ${color}; border: 1.5px solid ${dark ? '#000000' : '#ffffff'}; box-shadow: 0 0 0 1px ${color};"></span>` +
+        `<span>${escapeHtml(label)}</span></span>`;
+
+      if (mode === 'price') {
+        el.innerHTML = [
+          lineItem(accent, `Adj. Close (${curr})`),
+          dotItem(crit, 'Critical'),
+          dotItem(high, 'High'),
+          dotItem(accent, 'Normal'),
+        ].join('');
+      } else {
+        const bandColor = dark ? 'rgba(255, 77, 109, 0.70)' : 'rgba(220, 38, 38, 0.60)';
+        el.innerHTML = [
+          lineItem(accent, mode === 'ichart' ? 'Abnormal Residual (%)' : 'EWMA Drift (%)'),
+          lineItem(bandColor, 'Control Band (±)', true),
+          dotItem(crit, 'Critical'),
+          dotItem(high, 'High'),
+          dotItem(accent, 'Normal'),
+        ].join('');
+      }
+    }
+
+    function renderChart() {
+      if (!currentData) return;
+      const s = currentData.series;
+      const dark = isDarkMode();
+      const accent = dark ? '#77d611' : '#64b80b';
+      const critColor = dark ? '#ff4d6d' : '#dc2626';
+      const highColor = dark ? '#facc15' : '#d97706';
+      const gridColor = dark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(15, 23, 42, 0.06)';
+      const zeroLineColor = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(15, 23, 42, 0.22)';
+      const tickColor = dark ? '#a1a1aa' : '#64748b';
+      const tipBg = dark ? '#18181b' : '#09090b';
+      const markerRadius = s.dates.length > 500 ? 4.5 : 5;
+      const pinBorderColor = dark ? '#000000' : '#ffffff';
+
+      const severityPinColors = s.severity.map((sev, i) => {
+        if (!s.is_anomaly[i]) return 'transparent';
+        if (sev === 'CRITICAL') return critColor;
+        if (sev === 'HIGH') return highColor;
+        return accent;
+      });
+
+      const ctx = document.getElementById('spcChart').getContext('2d');
+      if (spcChartInstance) spcChartInstance.destroy();
+
+      const curr = currencyPrefix(currentData.exchange);
+      renderChartLegend(currentChartMode, curr, dark);
+
+      let datasets = [];
+      let yTickFmt = (v) => `${Number(v) > 0 ? '+' : ''}${Number(v).toFixed(1)}%`;
+
+      if (currentChartMode === 'price') {
+        yTickFmt = (v) => `${curr}${Number(v).toLocaleString()}`;
+
+        const grad = ctx.createLinearGradient(0, 0, 0, 340);
+        grad.addColorStop(0, dark ? 'rgba(119, 214, 17, 0.10)' : 'rgba(100, 184, 11, 0.08)');
+        grad.addColorStop(0.75, 'rgba(100, 184, 11, 0.01)');
+        grad.addColorStop(1, 'rgba(100, 184, 11, 0.00)');
+
+        const anomalyPrices = s.stock_close.map((val, i) => (s.is_anomaly[i] ? val : null));
+
+        datasets = [
+          {
+            label: `Adj. Close (${curr})`,
+            data: s.stock_close,
+            borderColor: accent,
+            backgroundColor: grad,
+            borderWidth: 1.5,
+            pointRadius: 0,
+            pointHoverRadius: 3.5,
+            pointHoverBackgroundColor: accent,
+            fill: true,
+            tension: 0,
+            spanGaps: true,
+            order: 1,
+          },
+          {
+            label: 'Detected Anomaly',
+            data: anomalyPrices,
+            borderColor: pinBorderColor,
+            borderWidth: 2,
+            backgroundColor: severityPinColors,
+            pointRadius: markerRadius,
+            pointHoverRadius: 7.5,
+            pointHoverBorderWidth: 2,
+            showLine: false,
+            order: 0,
+          },
+        ];
+      } else {
+        const isI = currentChartMode === 'ichart';
+        const mainVals = isI ? s.residual_pct : s.ewma_pct;
+        const uclVals = isI ? s.i_ucl_pct : s.ewma_ucl_pct;
+        const lclVals = isI ? s.i_lcl_pct : s.ewma_lcl_pct;
+
+        const anomalyPoints = mainVals.map((val, i) => (s.is_anomaly[i] ? val : null));
+
+        datasets = [
+          {
+            label: isI ? 'Upper Control Band (%)' : 'EWMA Upper Band (%)',
+            data: uclVals,
+            borderColor: dark ? 'rgba(255, 77, 109, 0.55)' : 'rgba(220, 38, 38, 0.48)',
+            borderDash: [4, 4],
+            borderWidth: 1,
+            pointRadius: 0,
+            fill: false,
+            order: 2,
+          },
+          {
+            label: isI ? 'Lower Control Band (%)' : 'EWMA Lower Band (%)',
+            data: lclVals,
+            borderColor: dark ? 'rgba(255, 77, 109, 0.55)' : 'rgba(220, 38, 38, 0.48)',
+            borderDash: [4, 4],
+            borderWidth: 1,
+            pointRadius: 0,
+            fill: false,
+            order: 2,
+          },
+          {
+            label: isI ? 'Market-Adjusted Move (%)' : 'EWMA Drift (%)',
+            data: mainVals,
+            borderColor: accent,
+            borderWidth: 1.4,
+            pointRadius: 0,
+            pointHoverRadius: 3.5,
+            pointHoverBackgroundColor: accent,
+            tension: 0,
+            order: 1,
+          },
+          {
+            label: 'Flagged Breach',
+            data: anomalyPoints,
+            borderColor: pinBorderColor,
+            borderWidth: 2,
+            backgroundColor: severityPinColors,
+            pointRadius: markerRadius,
+            pointHoverRadius: 7.5,
+            pointHoverBorderWidth: 2,
+            showLine: false,
+            order: 0,
+          },
+        ];
+      }
+
+      spcChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: { labels: s.dates, datasets },
+        plugins: [crosshairPlugin],
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: s.dates.length > 600 ? false : { duration: 180 },
+          interaction: { mode: 'index', intersect: false },
+          layout: { padding: { top: 4, right: 0, bottom: 0, left: 0 } },
+          onHover: (event, elements) => {
+            if (event.native && event.native.target) {
+              event.native.target.style.cursor = elements.length ? 'pointer' : 'crosshair';
+            }
+          },
+          onClick: (_, elements) => {
+            if (!elements.length) return;
+            const idx = elements[0].index;
+            const clickedDate = s.dates[idx];
+            const ep = currentData.episodes.find(
+              e => clickedDate >= e.first_detection_date && clickedDate <= e.last_detection_date
+            );
+            if (ep) explainEpisode(ep);
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: tipBg,
+              titleColor: '#ffffff',
+              titleFont: { family: 'JetBrains Mono', size: 11, weight: '600' },
+              bodyColor: '#d4d4d8',
+              bodyFont: { family: 'Inter', size: 11 },
+              borderColor: dark ? '#3f3f46' : '#334155',
+              borderWidth: 1,
+              cornerRadius: 6,
+              padding: 10,
+              displayColors: false,
+              callbacks: {
+                title: (items) => (items.length ? items[0].label : ''),
+                label: () => null,
+                afterBody: (items) => {
+                  const idx = items[0].dataIndex;
+                  const lines = [
+                    `Close: ${formatPrice(s.stock_close[idx], currentData.exchange)}`,
+                    `Abnormal Move: ${s.residual_pct[idx] >= 0 ? '+' : ''}${s.residual_pct[idx]}% (${s.residual_sigma[idx]}σ)`,
+                    `Beta (60d): ${s.rolling_beta[idx]}×`,
+                  ];
+                  if (s.volume_zscore[idx] !== null) {
+                    lines.push(`Volume Z-Score: ${s.volume_zscore[idx]}z`);
+                  }
+                  if (s.triggered_rules[idx].length) {
+                    const cleanRules = s.triggered_rules[idx].map(r => (RULE_INFO[r]?.label || r));
+                    lines.push(`Signals: ${cleanRules.join(', ')}`);
+                  }
+                  return lines;
+                },
+              },
+            },
+          },
+          scales: {
+            x: {
+              border: { display: false },
+              grid: { display: false },
+              ticks: {
+                color: tickColor,
+                maxTicksLimit: 7,
+                maxRotation: 0,
+                autoSkipPadding: 18,
+                font: { size: 10.5, family: 'JetBrains Mono' },
+                callback: function(value) {
+                  return formatChartDate(this.getLabelForValue(value), s.dates.length);
+                },
+              },
+            },
+            y: {
+              position: 'right',
+              grace: '8%',
+              border: { display: false },
+              grid: {
+                drawTicks: false,
+                color: (ctx) => (currentChartMode !== 'price' && ctx.tick && ctx.tick.value === 0 ? zeroLineColor : gridColor),
+              },
+              ticks: {
+                color: tickColor,
+                padding: 8,
+                maxTicksLimit: 7,
+                callback: yTickFmt,
+                font: { size: 10.5, family: 'JetBrains Mono' },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function sevStyle(sev) {
+      if (sev === 'CRITICAL') return 'background: var(--neg-bg); color: var(--neg); border: 1px solid var(--neg-border);';
+      if (sev === 'HIGH') return 'background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border);';
+      return 'background: var(--bg-subtle); color: var(--text-secondary); border: 1px solid var(--border);';
+    }
+
+    function renderEpisodes(episodes) {
+      const container = document.getElementById('episodesList');
+      document.getElementById('episodesCountLabel').textContent = `${episodes.length} found · Newest first`;
+
+      if (!episodes.length) {
+        container.innerHTML = '<div class="text-xs py-12 text-center" style="color: var(--text-muted);">No abnormal episodes flagged in this window.</div>';
+        return;
+      }
+
+      container.innerHTML = episodes.map((ep, idx) => {
+        const isSel = ep.episode_id === selectedEpisodeId;
+        const isPos = ep.direction === 'POSITIVE';
+        const sign = ep.signed_peak_residual >= 0 ? '+' : '';
+        const dateRange = ep.first_detection_date === ep.last_detection_date
+          ? ep.first_detection_date
+          : `${ep.first_detection_date} → ${ep.last_detection_date}`;
+
+        const ruleTags = ep.triggering_rules.map(r => {
+          const info = RULE_INFO[r] || { label: r, tip: r };
+          return `<span class="text-[10px] px-1.5 py-0.5 rounded font-medium" style="background: var(--bg-subtle); border: 1px solid var(--border); color: var(--text-secondary);" data-tip-title="${escapeHtml(info.label)}" data-tip="${escapeHtml(info.tip)}">${escapeHtml(info.label)}</span>`;
+        }).join('');
+
+        return `
+          <div
+            onclick="explainEpisodeByIndex(${idx})"
+            class="episode-row cursor-pointer rounded-md p-3 transition ${isSel ? 'selected' : ''}"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-mono font-medium tabular">${escapeHtml(dateRange)}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded uppercase tracking-wide" style="${sevStyle(ep.severity)}">${escapeHtml(ep.severity)}</span>
+            </div>
+
+            <div class="flex items-center justify-between mt-1.5 text-xs tabular">
+              <span class="font-semibold" style="color: ${isPos ? 'var(--pos)' : 'var(--neg)'};">
+                ${sign}${(ep.signed_peak_residual * 100).toFixed(2)}%
+                <span class="font-normal text-[11px] ml-1" style="color: var(--text-muted);">(${ep.max_standardized_severity.toFixed(1)}σ)</span>
+              </span>
+              <span class="text-[11px]" style="color: var(--text-muted);">
+                ${ep.event_count}d${ep.max_volume_zscore !== null ? ` · Vol ${ep.max_volume_zscore.toFixed(1)}z` : ''}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-1 mt-2">
+              ${ruleTags}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function explainEpisodeByIndex(idx) {
+      if (!currentData || !currentData.episodes[idx]) return;
+      explainEpisode(currentData.episodes[idx]);
+    }
+
+    async function explainEpisode(ep, forceRefresh = false) {
+      selectedEpisodeId = ep.episode_id;
+      renderEpisodes(currentData.episodes);
+
+      document.getElementById('attrHeaderActions').classList.add('hidden');
+      document.getElementById('attrSubtitle').textContent =
+        `Investigating ${ep.ticker} anchored on ${ep.rag_anchor_date}...`;
+      document.getElementById('attrBody').innerHTML =
+        '<div class="text-xs py-6 animate-pulse" style="color: var(--accent-text);">Retrieving date-windowed SEC/BSE filings &amp; press coverage, then running citation verification...</div>';
+
+      try {
+        const res = await fetch('/api/explain', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event_id: ep.episode_id,
+            ticker: ep.ticker,
+            anchor_date: ep.rag_anchor_date,
+            direction: ep.direction,
+            residual_sigma: ep.signed_peak_residual >= 0 ? ep.max_standardized_severity : -ep.max_standardized_severity,
+            triggered_rules: ep.triggering_rules,
+            force_refresh: forceRefresh,
+          }),
+        });
+        const rep = await res.json();
+        if (!res.ok) throw new Error(rep.detail || 'Attribution failed');
+        renderAttribution(rep);
+        loadHealth();
+      } catch (err) {
+        document.getElementById('attrBody').innerHTML =
+          `<div class="text-xs py-4 font-medium" style="color: var(--neg);">Error: ${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function assessProvenance(rep) {
+      const cits = rep.citations || [];
+      const chunkCount = Number(rep.evidence_chunk_count || 0);
+
+      if (!cits.length || rep.attribution_status === 'UNATTRIBUTED_ANOMALY') {
+        return {
+          sourceLabel: chunkCount > 0
+            ? `${chunkCount} Chunk${chunkCount === 1 ? '' : 's'} Reviewed (No Catalyst)`
+            : 'No In-Window Evidence Found',
+          temporalLabel: 'Date Window Checked',
+          causalLabel: 'Unattributed (Abstained)',
+          causalColor: 'var(--text-secondary)',
+        };
+      }
+
+      const hasSec = cits.some(c => c.chunk_id.startsWith('sec') || (c.publisher || '').includes('SEC'));
+      const hasBse = cits.some(c => c.chunk_id.startsWith('bse') || (c.publisher || '').includes('BSE'));
+      const hasNews = cits.some(c => c.chunk_id.startsWith('rss'));
+
+      let sourceLabel = 'Verified Press Coverage';
+      if (hasSec && hasNews) sourceLabel = 'Verified SEC Filing + Press';
+      else if (hasSec) sourceLabel = 'Verified SEC Filing';
+      else if (hasBse && hasNews) sourceLabel = 'Verified BSE Filing + Press';
+      else if (hasBse) sourceLabel = 'Verified BSE Filing';
+
+      const anchorMs = Date.parse(`${rep.breach_date}T00:00:00Z`);
+      const deltas = cits
+        .map(c => Math.round(Math.abs(Date.parse(`${c.published_date}T00:00:00Z`) - anchorMs) / 86400000))
+        .filter(Number.isFinite);
+      const minDelta = deltas.length ? Math.min(...deltas) : null;
+
+      let temporalLabel = 'In-Window Match';
+      if (minDelta === 0) temporalLabel = 'Same-Day Match';
+      else if (minDelta === 1) temporalLabel = '±1 Day Match';
+      else if (minDelta !== null) temporalLabel = `±${minDelta}d Window Match`;
+
+      const score = Number(rep.confidence_score || 0);
+      const isOfficial = hasSec || hasBse;
+      let causalLabel = 'Moderate (other factors possible)';
+      let causalColor = 'var(--warn)';
+
+      if (rep.direction_alignment === 'CONTRARIAN') {
+        causalLabel = 'Contrarian / Mixed Reaction';
+      } else if (rep.attribution_status === 'ATTRIBUTED' && isOfficial && score >= 0.85 && minDelta === 0) {
+        causalLabel = 'High (other factors still possible)';
+        causalColor = 'var(--pos)';
+      }
+
+      return { sourceLabel, temporalLabel, causalLabel, causalColor };
+    }
+
+    function refreshSelectedEpisode() {
+      if (!currentData || !selectedEpisodeId) return;
+      const ep = currentData.episodes.find(e => e.episode_id === selectedEpisodeId);
+      if (ep) explainEpisode(ep, true);
+    }
+
+    function renderAttribution(rep) {
+      const f = rep.finops;
+      const prov = assessProvenance(rep);
+      const totalTok = (f.input_tokens || 0) + (f.output_tokens || 0);
+
+      // Populate clean header action + hoverable FinOps/Guardrail details
+      document.getElementById('attrHeaderActions').classList.remove('hidden');
+      document.getElementById('cacheStatusLabel').textContent = f.cache_hit ? 'Cached · $0.00' : `Live · ${f.retrieval_latency_ms + f.llm_latency_ms} ms`;
+
+      const notesLine = (rep.guardrail_notes && rep.guardrail_notes.length)
+        ? `\nGuardrail Log: ${rep.guardrail_notes.join(' | ')}`
+        : '\nGuardrail Log: All citations passed mechanical URL, date-window, and verbatim checks.';
+
+      document.getElementById('runDetailsDot').setAttribute(
+        'data-tip',
+        `Mode: ${f.cache_hit ? 'Cache Hit (BigQuery / L1 RAM)' : 'Live Retrieval + Synthesis'}\n` +
+        `Model: ${f.provider_backend}/${f.model_name}\n` +
+        `Latency: retrieval ${f.retrieval_latency_ms} ms, LLM ${f.llm_latency_ms} ms\n` +
+        `Tokens: ${totalTok.toLocaleString()} (${f.input_tokens || 0} in / ${f.output_tokens || 0} out)\n` +
+        `Shadow Cost: $${Number(f.estimated_cost_usd).toFixed(5)}${notesLine}`
+      );
+
+      document.getElementById('attrSubtitle').textContent =
+        `${rep.ticker} · Anchor ${rep.breach_date} · Evidence window ${rep.window_start} to ${rep.window_end}`;
+
+      const statusText = STATUS_LABELS[rep.attribution_status] || rep.attribution_status;
+      const catText = CATEGORY_LABELS[rep.catalyst_category] || rep.catalyst_category;
+      const statusDotColor = rep.attribution_status === 'ATTRIBUTED'
+        ? 'var(--pos)'
+        : rep.attribution_status === 'PARTIALLY_ATTRIBUTED'
+          ? 'var(--warn)'
+          : 'var(--text-muted)';
+
+      const citsHtml = rep.citations.length
+        ? rep.citations.map(c => {
+            const url = safeUrl(c.url);
+            const isGoogleNews = url.includes('news.google.com');
+            const fallbackSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(`${rep.ticker} ${c.publisher} ${c.published_date} ${c.supporting_quote.slice(0, 80)}`)}`;
+            const fallbackLink = isGoogleNews
+              ? `<a href="${fallbackSearchUrl}" target="_blank" rel="noopener noreferrer" class="text-[11px] hover:underline" style="color: var(--text-muted);" title="Use if Google News rate-limits the redirect">Search headline ↗</a>`
+              : '';
+
+            return `
+              <div class="subtle-box rounded-md p-3.5">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span class="font-medium" style="color: var(--text-primary);">
+                    ${escapeHtml(c.publisher)}
+                    <span class="font-mono font-normal ml-1.5 tabular" style="color: var(--text-muted);">${escapeHtml(c.published_date)}</span>
+                  </span>
+                  <div class="flex items-center gap-3">
+                    ${fallbackLink}
+                    <a href="${url}" target="_blank" rel="noopener noreferrer" class="font-medium hover:underline" style="color: var(--accent-text);">
+                      Open source ↗
+                    </a>
+                  </div>
+                </div>
+                <blockquote class="mt-2 pl-3 text-xs leading-relaxed italic" style="border-left: 2px solid var(--accent); color: var(--text-secondary);">
+                  "${escapeHtml(c.supporting_quote)}"
+                </blockquote>
+              </div>
+            `;
+          }).join('')
+        : `<div class="subtle-box rounded-md p-3.5 text-xs" style="color: var(--text-muted);">
+             No verified catalyst citations attached — the engine abstained rather than speculating beyond the retrieved evidence.
+           </div>`;
+
+      document.getElementById('attrBody').innerHTML = `
+        <div class="space-y-4">
+          <!-- Quiet 3-column Provenance Strip -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="subtle-box rounded-md px-3.5 py-2.5">
+              <div class="text-[11px]" style="color: var(--text-muted);">Assessment &amp; Catalyst</div>
+              <div class="flex items-center gap-2 mt-1 text-xs font-semibold">
+                <span class="h-2 w-2 rounded-full shrink-0" style="background: ${statusDotColor};"></span>
+                <span>${escapeHtml(statusText)}</span>
+                <span style="color: var(--text-muted);">·</span>
+                <span class="font-medium" style="color: var(--text-secondary);">${escapeHtml(catText)}</span>
+              </div>
+            </div>
+
+            <div class="subtle-box rounded-md px-3.5 py-2.5">
+              <div class="text-[11px]" style="color: var(--text-muted);">Source &amp; Timing</div>
+              <div class="mt-1 text-xs font-semibold">
+                ${escapeHtml(prov.sourceLabel)}
+                <span class="font-normal ml-1" style="color: var(--text-muted);">· ${escapeHtml(prov.temporalLabel)}</span>
+              </div>
+            </div>
+
+            <div class="subtle-box rounded-md px-3.5 py-2.5">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px]" style="color: var(--text-muted);">Causal Plausibility</span>
+                <button type="button" class="help-dot" data-tip-title="Provenance vs. Causation" data-tip="Source authenticity and date alignment are verified mechanically. Causal plausibility is a qualitative editorial indicator — not a calibrated probability — because market moves often involve multiple unrecorded factors.">?</button>
+              </div>
+              <div class="mt-1 text-xs font-semibold" style="color: ${prov.causalColor};">
+                ${escapeHtml(prov.causalLabel)}
+              </div>
+            </div>
+          </div>
+
+          <!-- Editorial Brief -->
+          <div>
+            <h3 class="text-base font-semibold tracking-tight">${escapeHtml(rep.headline)}</h3>
+            <p class="text-sm mt-1.5 leading-relaxed" style="color: var(--text-secondary);">${escapeHtml(rep.root_cause_summary)}</p>
+          </div>
+
+          <!-- Citations -->
+          <div class="space-y-2">
+            <div class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">
+              Verified Citations (${rep.citations.length})
+            </div>
+            ${citsHtml}
+          </div>
+        </div>
+      `;
+    }
+
+    document.getElementById('tickerInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') runAnalysis();
+    });
+    document.getElementById('startDateInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyCustomRange();
+    });
+    document.getElementById('endDateInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyCustomRange();
+    });
+
+    loadHealth();
+    runAnalysis();
+  </script>
+</body>
+</html>

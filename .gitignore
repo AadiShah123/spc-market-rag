@@ -1,0 +1,23 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+secrets/
+secrets/*.json
+
+# Local caches & virtual environments
+.cache/
+.venv/
+venv/
+
+# Python / pytest / editor artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.vscode/
+
+# OS junk
+Thumbs.db
+.DS_Store

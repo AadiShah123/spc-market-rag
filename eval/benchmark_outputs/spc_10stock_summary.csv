@@ -1,0 +1,11 @@
+ticker,exchange,benchmark,monitored_days,rule1_shocks,rule1_pct,primary_alerts,primary_pct,daily_alerts,episodes,high_crit_episodes,crash_days_raw_shocks,crash_days_spc_shocks,latency_ms
+NVDA,US,^GSPC,393,8,2.04,14,3.56,15,9,8,2,1,1034
+AAPL,US,^GSPC,393,12,3.05,17,4.33,18,11,10,1,0,1365
+MSFT,US,^GSPC,393,9,2.29,18,4.58,23,12,8,0,0,1150
+JPM,US,^GSPC,393,5,1.27,8,2.04,9,7,5,1,0,1262
+IART,US,^GSPC,393,6,1.53,9,2.29,12,6,6,0,0,1227
+RELIANCE.NS,NSE,^NSEI,387,10,2.58,12,3.1,16,11,10,1,0,1136
+TCS.NS,NSE,^NSEI,387,5,1.29,9,2.33,11,8,5,0,0,1729
+INFY.NS,NSE,^NSEI,387,8,2.07,17,4.39,22,11,8,0,0,1161
+HDFCBANK.NS,NSE,^NSEI,387,5,1.29,11,2.84,14,7,4,2,1,1089
+ICICIBANK.NS,NSE,^NSEI,387,5,1.29,10,2.58,16,8,6,0,0,1105
