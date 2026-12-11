@@ -21,6 +21,10 @@ class Settings(BaseSettings):
 
     beta_window: int = 60
 
+    # Deployment guards
+    allow_force_refresh: bool = True
+    live_rag_rate_limit_per_hour: int = 12
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

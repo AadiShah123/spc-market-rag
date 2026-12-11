@@ -2,22 +2,24 @@ from __future__ import annotations
 
 import os
 import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Literal, Optional
+from threading import Lock
+from typing import Any, Deque, Dict, List, Literal, Optional
 
 import numpy as np
 import psutil
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from google.cloud import bigquery
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.core.attribution_cache import get_or_generate_attribution
+from app.core.attribution_cache import get_cached_attribution, get_or_generate_attribution
 from app.core.bq_client import (
     bootstrap_warehouse,
     fetch_spc_features,
@@ -41,6 +43,36 @@ WARMUP_CALENDAR_BUFFER_DAYS = 230  # Guarantees 120 trading days of causal warmu
 
 _BQ_CLIENT: Optional[bigquery.Client] = None
 _L1_ATTRIBUTION_CACHE: Dict[str, AttributionReport] = {}
+_LIVE_RAG_TIMESTAMPS: Dict[str, Deque[float]] = defaultdict(deque)
+_RATE_LIMIT_LOCK = Lock()
+_RATE_LIMIT_WINDOW_SEC = 3600.0
+
+
+def _get_client_ip(request: Request) -> str:
+    xff = request.headers.get("x-forwarded-for", "")
+    if xff:
+        first_ip = xff.split(",")[0].strip()
+        if first_ip:
+            return first_ip
+    return request.client.host if request.client and request.client.host else "unknown"
+
+
+def _enforce_live_rag_rate_limit(request: Request) -> None:
+    limit = settings.live_rag_rate_limit_per_hour
+    if limit <= 0:
+        return
+    ip = _get_client_ip(request)
+    now = time.monotonic()
+    with _RATE_LIMIT_LOCK:
+        q = _LIVE_RAG_TIMESTAMPS[ip]
+        while q and (now - q[0]) >= _RATE_LIMIT_WINDOW_SEC:
+            q.popleft()
+        if len(q) >= limit:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Live RAG rate limit exceeded ({limit} uncached attributions/hour). Cached episodes remain available.",
+            )
+        q.append(now)
 
 
 def _get_rss_mb() -> float:
@@ -262,10 +294,11 @@ def analyze_ticker(req: AnalyzeRequest) -> Dict[str, Any]:
 
 
 @app.post("/api/explain")
-def explain_episode(req: ExplainRequest) -> Dict[str, Any]:
+def explain_episode(req: ExplainRequest, request: Request) -> Dict[str, Any]:
     t0 = time.perf_counter()
+    effective_force_refresh = req.force_refresh and settings.allow_force_refresh
 
-    if not req.force_refresh and req.event_id in _L1_ATTRIBUTION_CACHE:
+    if not effective_force_refresh and req.event_id in _L1_ATTRIBUTION_CACHE:
         cached = _L1_ATTRIBUTION_CACHE[req.event_id]
         hit_ms = max(1, int((time.perf_counter() - t0) * 1000))
         fast_copy = cached.model_copy(
@@ -284,6 +317,17 @@ def explain_episode(req: ExplainRequest) -> Dict[str, Any]:
         return fast_copy.model_dump(mode="json")
 
     bq = _require_bq()
+    if not effective_force_refresh:
+        try:
+            bq_cached = get_cached_attribution(bq, req.event_id)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Attribution cache lookup failed: {exc}") from exc
+        if bq_cached is not None:
+            _L1_ATTRIBUTION_CACHE[req.event_id] = bq_cached
+            return bq_cached.model_dump(mode="json")
+
+    _enforce_live_rag_rate_limit(request)
+
     try:
         report = get_or_generate_attribution(
             client=bq,
@@ -293,7 +337,7 @@ def explain_episode(req: ExplainRequest) -> Dict[str, Any]:
             direction=req.direction,
             residual_sigma=req.residual_sigma,
             triggered_rules=req.triggered_rules,
-            force_refresh=req.force_refresh,
+            force_refresh=True,
         )
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"Attribution pipeline failed: {exc}") from exc
