@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import os
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, defaultdict, deque
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
 from threading import Lock
-from typing import Any, Deque, Dict, List, Literal, Optional
+from typing import Any, Deque, Dict, List, Literal, Optional, Tuple
 
 import numpy as np
+import pandas as pd
 import psutil
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -26,6 +27,7 @@ from app.core.bq_client import (
     get_bq_client,
     sync_ticker_telemetry,
 )
+from app.core.telemetry import TickerContext
 from app.rag.synthesis_schemas import AttributionReport
 from app.spc.config import MC_V1_1_NORMAL_IID
 from app.spc.engine import SPCEngine
@@ -43,6 +45,10 @@ WARMUP_CALENDAR_BUFFER_DAYS = 230  # Guarantees 120 trading days of causal warmu
 
 _BQ_CLIENT: Optional[bigquery.Client] = None
 _L1_ATTRIBUTION_CACHE: Dict[str, AttributionReport] = {}
+_ANALYZE_CACHE: "OrderedDict[str, Tuple[TickerContext, pd.DataFrame, int, float]]" = OrderedDict()
+_ANALYZE_CACHE_LOCK = Lock()
+_ANALYZE_CACHE_MAX_ITEMS = 15
+_ANALYZE_CACHE_TTL_SEC = 1800.0
 _LIVE_RAG_TIMESTAMPS: Dict[str, Deque[float]] = defaultdict(deque)
 _RATE_LIMIT_LOCK = Lock()
 _RATE_LIMIT_WINDOW_SEC = 3600.0
@@ -157,11 +163,41 @@ def health_check() -> Dict[str, Any]:
     }
 
 
+def _get_cached_features(ticker_key: str, required_lookback_days: int) -> Optional[Tuple[TickerContext, pd.DataFrame]]:
+    now = time.monotonic()
+    with _ANALYZE_CACHE_LOCK:
+        entry = _ANALYZE_CACHE.get(ticker_key)
+        if entry is None:
+            return None
+        ctx, feat_df, covered_days, cached_at = entry
+        if (now - cached_at) >= _ANALYZE_CACHE_TTL_SEC:
+            _ANALYZE_CACHE.pop(ticker_key, None)
+            return None
+        if covered_days < required_lookback_days:
+            return None
+        _ANALYZE_CACHE.move_to_end(ticker_key)
+        return ctx, feat_df
+
+
+def _set_cached_features(
+    ticker_key: str,
+    ctx: TickerContext,
+    feat_df: pd.DataFrame,
+    covered_lookback_days: int,
+) -> None:
+    now = time.monotonic()
+    with _ANALYZE_CACHE_LOCK:
+        _ANALYZE_CACHE[ticker_key] = (ctx, feat_df, covered_lookback_days, now)
+        _ANALYZE_CACHE.move_to_end(ticker_key)
+        while len(_ANALYZE_CACHE) > _ANALYZE_CACHE_MAX_ITEMS:
+            _ANALYZE_CACHE.popitem(last=False)
+
+
 @app.post("/api/analyze")
 def analyze_ticker(req: AnalyzeRequest) -> Dict[str, Any]:
     t0 = time.perf_counter()
-    bq = _require_bq()
     today = date.today()
+    ticker_key = req.ticker.strip().upper()
 
     use_custom_dates = req.start_date is not None or req.end_date is not None
     if use_custom_dates:
@@ -181,19 +217,26 @@ def analyze_ticker(req: AnalyzeRequest) -> Dict[str, Any]:
         fetch_lookback_days = display_days + WARMUP_CALENDAR_BUFFER_DAYS
         effective_range_key = req.range_key
 
-    try:
-        ctx, stock_added, bench_added = sync_ticker_telemetry(
-            bq, req.ticker, lookback_days=fetch_lookback_days
-        )
-        feat_df = fetch_spc_features(bq, ctx.ticker)
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Market data sync failed: {exc}") from exc
+    cached = _get_cached_features(ticker_key, fetch_lookback_days)
+    if cached is not None:
+        ctx, feat_df = cached
+        stock_added, bench_added = 0, 0
+    else:
+        bq = _require_bq()
+        try:
+            ctx, stock_added, bench_added = sync_ticker_telemetry(
+                bq, ticker_key, lookback_days=fetch_lookback_days
+            )
+            feat_df = fetch_spc_features(bq, ctx.ticker)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Market data sync failed: {exc}") from exc
 
-    if feat_df.empty:
-        raise HTTPException(
-            status_code=404,
-            detail=f"No market data found for '{req.ticker}'. Check ticker symbol (e.g., NVDA or RELIANCE.NS).",
-        )
+        if feat_df.empty:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No market data found for '{req.ticker}'. Check ticker symbol (e.g., NVDA or RELIANCE.NS).",
+            )
+        _set_cached_features(ticker_key, ctx, feat_df, fetch_lookback_days)
 
     profile = MC_V1_1_NORMAL_IID
     is_custom_profile = False

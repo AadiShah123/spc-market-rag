@@ -113,6 +113,15 @@ def get_trade_date_bounds(client: bigquery.Client, ticker: str) -> tuple[Optiona
     return rows[0].min_date, rows[0].max_date
 
 
+def _latest_expected_trade_date(today: date) -> date:
+    """Return the latest completed trading day (Friday on weekends, within 1 calendar day Mon-Fri)."""
+    if today.weekday() == 5:  # Saturday -> Friday
+        return today - timedelta(days=1)
+    if today.weekday() == 6:  # Sunday -> Friday
+        return today - timedelta(days=2)
+    return today - timedelta(days=1)
+
+
 def _sync_single_symbol(
     client: bigquery.Client,
     ticker: str,
@@ -127,22 +136,27 @@ def _sync_single_symbol(
     total_added = 0
     today = date.today()
     target_start = today - timedelta(days=lookback_days)
+    needs_backfill = target_start < (min_dt - timedelta(days=10))
+    needs_forward = max_dt < _latest_expected_trade_date(today)
 
-    # Backfill older history if the requested lookback extends past cached data
-    if target_start < min_dt - timedelta(days=10):
+    # Skip yfinance completely when BigQuery already covers the lookback and latest trading day
+    if not needs_backfill and not needs_forward:
+        return 0
+
+    if needs_backfill:
         back_end = min_dt - timedelta(days=1)
         df_back = fetch_ohlcv(ticker, exchange, start_date=target_start, end_date=back_end)
         if not df_back.empty:
             df_back = df_back[df_back["trade_date"] < min_dt].reset_index(drop=True)
             total_added += append_ohlcv_rows(client, df_back)
 
-    # Fetch newer trading days since the last cached date
-    next_day = max_dt + timedelta(days=1)
-    if next_day <= today:
-        df_fwd = fetch_ohlcv(ticker, exchange, start_date=next_day, end_date=today)
-        if not df_fwd.empty:
-            df_fwd = df_fwd[df_fwd["trade_date"] > max_dt].reset_index(drop=True)
-            total_added += append_ohlcv_rows(client, df_fwd)
+    if needs_forward:
+        next_day = max_dt + timedelta(days=1)
+        if next_day <= today:
+            df_fwd = fetch_ohlcv(ticker, exchange, start_date=next_day, end_date=today)
+            if not df_fwd.empty:
+                df_fwd = df_fwd[df_fwd["trade_date"] > max_dt].reset_index(drop=True)
+                total_added += append_ohlcv_rows(client, df_fwd)
 
     return total_added
 

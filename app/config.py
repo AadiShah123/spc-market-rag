@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     # Deployment guards
     allow_force_refresh: bool = True
     live_rag_rate_limit_per_hour: int = 12
+    skip_yf_info: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

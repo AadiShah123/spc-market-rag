@@ -1,16 +1,47 @@
 from __future__ import annotations
 
 import re
+import threading
 from dataclasses import dataclass
 from datetime import date, timedelta
+from typing import Dict
 
 import pandas as pd
 import yfinance as yf
+
+from app.config import settings
 
 LEGAL_SUFFIX_PATTERN = re.compile(
     r",?\s*\b(inc\.?|corp\.?|corporation|ltd\.?|limited|plc|co\.?|holdings?)\b\.?$",
     flags=re.IGNORECASE,
 )
+
+# Fast-path company names to avoid Yahoo Ticker.info crumb/rate-limit stalls on cloud IPs
+KNOWN_COMPANY_NAMES: Dict[str, str] = {
+    "NVDA": "NVIDIA",
+    "AAPL": "Apple",
+    "MSFT": "Microsoft",
+    "JPM": "JPMorgan Chase",
+    "IART": "Integra LifeSciences",
+    "GOOGL": "Alphabet",
+    "GOOG": "Alphabet",
+    "AMZN": "Amazon.com",
+    "META": "Meta Platforms",
+    "TSLA": "Tesla",
+    "RELIANCE.NS": "Reliance Industries",
+    "TCS.NS": "Tata Consultancy Services",
+    "INFY.NS": "Infosys",
+    "HDFCBANK.NS": "HDFC Bank",
+    "ICICIBANK.NS": "ICICI Bank",
+    "SBIN.NS": "State Bank of India",
+    "BHARTIARTL.NS": "Bharti Airtel",
+    "ITC.NS": "ITC",
+    "LT.NS": "Larsen & Toubro",
+    "WIPRO.NS": "Wipro",
+    "BAJFINANCE.NS": "Bajaj Finance",
+}
+_TICKER_CTX_CACHE: Dict[str, "TickerContext"] = {}
+_YF_INFO_TIMEOUT_SEC = 2.0
 
 
 @dataclass(frozen=True)
@@ -21,9 +52,33 @@ class TickerContext:
     company_name: str      # Cleaned name for news search later
 
 
+def _fetch_yf_company_name(ticker: str, base_symbol: str) -> str:
+    """Query yfinance Ticker.info with a hard 2s timeout so Yahoo 429/401 stalls cannot hang requests."""
+    result: Dict[str, str] = {}
+
+    def _worker() -> None:
+        try:
+            info = yf.Ticker(ticker).info or {}
+            raw_name = info.get("shortName") or info.get("longName") or ""
+            if raw_name:
+                cleaned = LEGAL_SUFFIX_PATTERN.sub("", str(raw_name)).strip(" ,.-")
+                if cleaned:
+                    result["name"] = cleaned
+        except Exception:
+            pass
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout=_YF_INFO_TIMEOUT_SEC)
+    return result.get("name", base_symbol)
+
+
 def resolve_ticker_context(raw_ticker: str) -> TickerContext:
-    """Normalize symbol, assign market benchmark, and strip legal suffixes."""
+    """Normalize symbol, assign market benchmark, and resolve company name."""
     ticker = raw_ticker.strip().upper()
+    if ticker in _TICKER_CTX_CACHE:
+        return _TICKER_CTX_CACHE[ticker]
+
     if ticker.endswith(".NS"):
         exchange, benchmark = "NSE", "^NSEI"
     elif ticker.endswith(".BO"):
@@ -32,22 +87,22 @@ def resolve_ticker_context(raw_ticker: str) -> TickerContext:
         exchange, benchmark = "US", "^GSPC"
 
     base_symbol = ticker.split(".")[0]
-    company_name = base_symbol
-    try:
-        info = yf.Ticker(ticker).info or {}
-        raw_name = info.get("shortName") or info.get("longName") or base_symbol
-        cleaned = LEGAL_SUFFIX_PATTERN.sub("", raw_name).strip(" ,.-")
-        if cleaned:
-            company_name = cleaned
-    except Exception:
-        pass
+    if ticker in KNOWN_COMPANY_NAMES:
+        company_name = KNOWN_COMPANY_NAMES[ticker]
+    elif settings.skip_yf_info:
+        company_name = base_symbol
+    else:
+        company_name = _fetch_yf_company_name(ticker, base_symbol)
 
-    return TickerContext(
+    ctx = TickerContext(
         ticker=ticker,
         exchange=exchange,
         benchmark_ticker=benchmark,
         company_name=company_name,
     )
+    if len(_TICKER_CTX_CACHE) < 128:
+        _TICKER_CTX_CACHE[ticker] = ctx
+    return ctx
 
 
 def fetch_ohlcv(
