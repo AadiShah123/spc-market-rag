@@ -79,7 +79,7 @@ def _ensure_table(
 
 
 def bootstrap_warehouse(client: bigquery.Client) -> None:
-    """Self-healing setup: idempotently create dataset, 2 clustered base tables, and 4 SQL views."""
+    """Idempotently create the BigQuery dataset, tables, and SQL views."""
     dataset_id = f"{settings.gcp_project_id}.{settings.bq_dataset}"
     dataset = bigquery.Dataset(dataset_id)
     dataset.location = settings.bq_location
@@ -128,7 +128,7 @@ def _sync_single_symbol(
     today = date.today()
     target_start = today - timedelta(days=lookback_days)
 
-    # 1. Backward backfill if the user selected a longer timeline (e.g., 5Y or 10Y)
+    # Backfill older history if the requested lookback extends past cached data
     if target_start < min_dt - timedelta(days=10):
         back_end = min_dt - timedelta(days=1)
         df_back = fetch_ohlcv(ticker, exchange, start_date=target_start, end_date=back_end)
@@ -136,7 +136,7 @@ def _sync_single_symbol(
             df_back = df_back[df_back["trade_date"] < min_dt].reset_index(drop=True)
             total_added += append_ohlcv_rows(client, df_back)
 
-    # 2. Forward delta sync up to today
+    # Fetch newer trading days since the last cached date
     next_day = max_dt + timedelta(days=1)
     if next_day <= today:
         df_fwd = fetch_ohlcv(ticker, exchange, start_date=next_day, end_date=today)

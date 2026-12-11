@@ -20,10 +20,10 @@ def retrieve_evidence(
     exchange: str | None = None,
 ) -> RetrievalBundle:
     """
-    Pillar 3 Orchestrator:
+    Retrieve, filter, deduplicate, and rank date-windowed evidence for a ticker:
       1. Build Monday-aware temporal gate ([t-3, t+1] on Mondays, [t-2, t+1] Tue-Fri).
-      2. Route connectors by market (US -> SEC EDGAR + US RSS; NSE/BSE -> BSE plug-in + IN RSS).
-      3. Enforce strict date filter, Jaccard dedup, entity-match gate, and BM25+ ranking.
+      2. Query market-specific filings (SEC EDGAR or BSE) and localized Google News RSS.
+      3. Enforce strict date bounds, Jaccard dedup, entity-match gating, and BM25+ ranking.
     """
     t0 = time.perf_counter()
 
@@ -88,7 +88,7 @@ def retrieve_evidence(
 
 
 if __name__ == "__main__":
-    # Live verification on real CRITICAL / HIGH shock dates detected in Checkpoint 3B
+    # Manual verification across US and India shock dates
     test_cases = [
         ("NVDA", date(2026, 8, 27), "POSITIVE"),       # Thursday (standard [t-2, t+1])
         ("NVDA", date(2026, 11, 23), "POSITIVE"),      # Monday (widened [t-3, t+1])

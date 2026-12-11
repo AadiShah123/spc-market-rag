@@ -234,7 +234,7 @@
 </head>
 <body class="min-h-screen font-sans antialiased">
 
-  <!-- Screener-style Top Navigation Bar -->
+  <!-- Top Navigation -->
   <nav class="sticky top-0 z-30 surface border-x-0 border-t-0">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
       <!-- Brand + Search -->
@@ -318,7 +318,7 @@
     <!-- Error Banner -->
     <div id="errorBanner" class="hidden rounded-lg px-4 py-3 text-xs font-medium" style="background: var(--neg-bg); border: 1px solid var(--neg-border); color: var(--neg);"></div>
 
-    <!-- Screener-style Company Header + Key Ratios Card -->
+    <!-- Company Header & Key Metrics -->
     <section class="surface rounded-lg p-5">
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-4" style="border-bottom: 1px solid var(--border);">
         <div>
@@ -336,7 +336,7 @@
         </div>
       </div>
 
-      <!-- Compact 4-Ratio Strip -->
+      <!-- Key Metrics Grid -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
         <div class="subtle-box rounded-md px-3.5 py-2.5">
           <div class="flex items-center justify-between gap-1">
@@ -401,7 +401,7 @@
           </div>
         </div>
 
-        <!-- Screener-style Range Selector + Custom From/To Dates -->
+        <!-- Date Range Controls -->
         <div class="flex flex-wrap items-center justify-between gap-2.5 py-3">
           <div class="flex items-center gap-1">
             <button data-range="3M" onclick="setRange('3M')" class="range-btn text-xs px-2.5 py-1 rounded-md transition">3M</button>
@@ -490,7 +490,7 @@
 
   </main>
 
-  <!-- Global Floating Tooltip (never clipped by scroll containers or edges) -->
+  <!-- Floating Tooltip -->
   <div id="floatingTip" role="tooltip"></div>
 
   <script>
@@ -596,7 +596,7 @@
       if (currentData) renderChart();
     }
 
-    /* ---------- Global Delegated Tooltip Engine ---------- */
+    /* Tooltips */
     const tipEl = document.getElementById('floatingTip');
     let activeTipTarget = null;
 
@@ -653,7 +653,7 @@
     });
     window.addEventListener('scroll', () => { if (activeTipTarget) hideTooltip(); }, true);
 
-    /* ---------- System Health ---------- */
+    /* System Health */
     async function loadHealth() {
       const btn = document.getElementById('systemInfoDot');
       const dot = document.getElementById('healthStatusDot');
@@ -1337,7 +1337,7 @@
       const prov = assessProvenance(rep);
       const totalTok = (f.input_tokens || 0) + (f.output_tokens || 0);
 
-      // Populate clean header action + hoverable FinOps/Guardrail details
+      // Update FinOps & guardrail metadata tooltip
       document.getElementById('attrHeaderActions').classList.remove('hidden');
       document.getElementById('cacheStatusLabel').textContent = f.cache_hit ? 'Cached · $0.00' : `Live · ${f.retrieval_latency_ms + f.llm_latency_ms} ms`;
 
@@ -1400,7 +1400,7 @@
 
       document.getElementById('attrBody').innerHTML = `
         <div class="space-y-4">
-          <!-- Quiet 3-column Provenance Strip -->
+          <!-- Provenance Summary -->
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div class="subtle-box rounded-md px-3.5 py-2.5">
               <div class="text-[11px]" style="color: var(--text-muted);">Assessment &amp; Catalyst</div>
@@ -1431,7 +1431,7 @@
             </div>
           </div>
 
-          <!-- Editorial Brief -->
+          <!-- Root-Cause Summary -->
           <div>
             <h3 class="text-base font-semibold tracking-tight">${escapeHtml(rep.headline)}</h3>
             <p class="text-sm mt-1.5 leading-relaxed" style="color: var(--text-secondary);">${escapeHtml(rep.root_cause_summary)}</p>

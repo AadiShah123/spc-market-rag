@@ -9,7 +9,7 @@ def get_view_ddl_statements(project_id: str, dataset: str, beta_window: int = 60
     w = int(beta_window)
 
     return {
-        # 1. Latest deduplicated daily OHLCV per (ticker, trade_date)
+        # Latest deduplicated daily OHLCV per (ticker, trade_date)
         "v_market_ohlcv": f"""
         CREATE OR REPLACE VIEW `{fq}.v_market_ohlcv` AS
         SELECT
@@ -30,7 +30,7 @@ def get_view_ddl_statements(project_id: str, dataset: str, beta_window: int = 60
         ) = 1
         """,
 
-        # 2. Hybrid SQL Feature Layer: calendar join, log returns, lagged OLS Beta, residual & volume Z-score
+        # Feature layer: aligned returns, lagged OLS beta, residuals, and volume Z-score
         "v_spc_features": f"""
         CREATE OR REPLACE VIEW `{fq}.v_spc_features` AS
         WITH base AS (
@@ -173,7 +173,7 @@ def get_view_ddl_statements(project_id: str, dataset: str, beta_window: int = 60
         FROM with_beta
         """,
 
-        # 3. Latest deduplicated RAG attribution per event_id
+        # Latest deduplicated RAG attribution per event_id
         "v_rag_attributions": f"""
         CREATE OR REPLACE VIEW `{fq}.v_rag_attributions` AS
         SELECT *
@@ -184,7 +184,7 @@ def get_view_ddl_statements(project_id: str, dataset: str, beta_window: int = 60
         ) = 1
         """,
 
-        # 4. FinOps & observability rollup view
+        # FinOps & latency rollup across attributions
         "v_finops_summary": f"""
         CREATE OR REPLACE VIEW `{fq}.v_finops_summary` AS
         SELECT

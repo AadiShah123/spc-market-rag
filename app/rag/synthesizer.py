@@ -52,9 +52,9 @@ def estimate_cost_usd(model_name: str, input_tokens: int, output_tokens: int) ->
 
 def build_genai_client() -> genai.Client:
     """
-    One-flag enterprise portability:
-      - GENAI_BACKEND=developer -> Free-tier Gemini Developer API (GEMINI_API_KEY)
-      - GENAI_BACKEND=vertex    -> Enterprise GCP Vertex AI (IAM / ADC / Project ID)
+    One-flag backend switch:
+      - developer: Gemini Developer API (GEMINI_API_KEY)
+      - vertex: GCP Vertex AI (IAM / ADC / Project ID)
     """
     backend = settings.genai_backend.strip().lower()
     if backend == "vertex":
@@ -190,14 +190,11 @@ def synthesize_root_cause(
     residual_sigma: float | None = None,
     triggered_rules: list[str] | None = None,
 ) -> AttributionReport:
-    """
-    Full Pillar 4 synthesis pipeline:
-      Layer 1 Pre-LLM Bouncer -> Gemini Structured Outputs (with failover) -> Layer 2 Verifier -> FinOps Log.
-    """
+    """Run pre-LLM gating, Gemini structured synthesis with failover, and citation verification."""
     backend = settings.genai_backend.strip().lower()
     primary_model = settings.gemini_model
 
-    # Layer 1: Pre-LLM short-circuit (0 tokens, 0 LLM latency)
+    # Skip LLM call when no matching evidence exists in the date window
     bypass, reason = should_short_circuit_pre_llm(bundle)
     if bypass:
         finops = FinOpsTelemetry(
@@ -242,7 +239,7 @@ def synthesize_root_cause(
     else:
         draft = LLMRootCauseDraft.model_validate_json(response.text)
 
-    # Layer 2: Mechanical URL + verbatim quote verification
+    # Verify every citation URL, date, and verbatim quote against retrieved chunks
     report = verify_and_finalize_report(event_id=event_id, bundle=bundle, draft=draft, finops=finops)
     _emit_finops_log(report)
     return report

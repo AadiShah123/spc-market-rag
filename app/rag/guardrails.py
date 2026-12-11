@@ -38,10 +38,7 @@ def _trim_at_word_boundary(text: str, max_chars: int) -> str:
 
 
 def should_short_circuit_pre_llm(bundle: RetrievalBundle) -> Tuple[bool, str]:
-    """
-    Layer 1 Guardrail (Pre-LLM Bouncer):
-    Bypass Gemini completely (0 tokens) if no entity-matched chunks exist in the date window.
-    """
+    """Bypass the LLM completely when no entity-matched chunks exist in the date window."""
     if not bundle.chunks_ranked:
         return True, "Layer 1 short-circuit: 0 evidence chunks found inside date window."
     if not bundle.entity_match_passed:
@@ -87,14 +84,10 @@ def verify_and_finalize_report(
     finops: FinOpsTelemetry,
 ) -> AttributionReport:
     """
-    Layer 2 Guardrail (Post-LLM Fact-Checker):
-      1. Verify every citation's chunk_id exists in the retrieved chunk registry.
-      2. Verify citation URL matches the exact retrieved chunk URL (no hallucinated links).
-      3. Verify the chunk's published_date lies inside the strict temporal gate.
-      4. Verify supporting_quote is a real substring of that exact chunk (title + text).
-      5. Trim verified quotes/text cleanly for display without crashing on verbose LLM output.
-      6. Strip invalid citations; if 0 valid citations survive an ATTRIBUTED draft,
-         override and downgrade to UNATTRIBUTED_ANOMALY.
+    Verify every LLM citation against retrieved chunks:
+      - Confirm chunk_id exists, URL matches verbatim, and published_date falls inside the window.
+      - Confirm supporting_quote appears verbatim in the chunk's title or text.
+      - Downgrade to UNATTRIBUTED_ANOMALY if zero verified citations survive an ATTRIBUTED draft.
     """
     registry: Dict[str, EvidenceChunk] = {c.chunk_id: c for c in bundle.chunks_ranked}
     window: DateWindow = bundle.window

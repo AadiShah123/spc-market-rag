@@ -62,7 +62,7 @@ class EvidenceDocument:
 
 @dataclass(frozen=True)
 class EvidenceChunk:
-    """Scored text chunk passed to Pillar 4 synthesis and citation verification."""
+    """Scored text chunk passed to synthesis and citation verification."""
 
     chunk_id: str
     doc_id: str
@@ -86,7 +86,7 @@ class EvidenceChunk:
 
 @dataclass
 class RetrievalBundle:
-    """Complete Pillar 3 output with provenance, connector diagnostics, and top-k chunks."""
+    """Retrieved evidence bundle with provenance, connector diagnostics, and top-k chunks."""
 
     ticker: str
     company_name: str

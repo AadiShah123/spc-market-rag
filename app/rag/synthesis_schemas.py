@@ -56,7 +56,7 @@ class FinOpsTelemetry(BaseModel):
 
 
 class AttributionReport(BaseModel):
-    """Final verified, auditable Pillar 4 output stored in BigQuery and returned to the UI."""
+    """Final verified attribution report persisted to BigQuery and returned by the API."""
 
     event_id: str
     ticker: str

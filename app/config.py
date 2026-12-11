@@ -10,10 +10,10 @@ class Settings(BaseSettings):
     bq_location: str = "US"
     gcp_credentials_path: str = "secrets/gcp-key.json"
 
-    # Pillar 3: SEC EDGAR fair-access header
+    # SEC EDGAR requires a descriptive User-Agent header
     sec_user_agent: str = "SPCMarketRAG/1.0 (research-contact@example.com)"
 
-    # Pillar 4: One-flag portability ("developer" free tier vs "vertex" GCP enterprise)
+    # LLM backend: "developer" (Gemini API key) or "vertex" (GCP Vertex AI)
     genai_backend: str = "developer"
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash-lite"

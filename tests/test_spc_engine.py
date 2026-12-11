@@ -296,7 +296,7 @@ def test_shock_episode_grouping_rules() -> None:
     assert ep3.event_count == 1
 
 
-# 9. Reproducibility & Checkpoint 3A OOS Gaussian Regression Check
+# Reproducibility and OOS Gaussian regression check
 def test_replay_reproducibility_and_oos_regression() -> None:
     engine = SPCEngine(MC_V1_1_NORMAL_IID)
     df = _make_synthetic_price_df(n=250, seed=555)
@@ -323,6 +323,6 @@ def test_replay_reproducibility_and_oos_regression() -> None:
 
     i_rate = 100.0 * i_hits / total_eval
     prim_rate = 100.0 * prim_hits / total_eval
-    # Generous finite-sample sanity bands centered on Checkpoint 3A OOS (0.27% and 1.01%)
+    # Generous finite-sample sanity bands centered on OOS benchmark (0.27% and 1.01%)
     assert 0.05 <= i_rate <= 0.70, f"Unexpected I-Chart OOS regression rate: {i_rate:.3f}%"
     assert 0.50 <= prim_rate <= 1.80, f"Unexpected Primary OOS regression rate: {prim_rate:.3f}%"

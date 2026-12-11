@@ -83,7 +83,7 @@ def get_cached_attribution(client: bigquery.Client, event_id: str) -> Optional[A
             model_name=r.model_name or settings.gemini_model,
             input_tokens=int(r.input_tokens or 0),
             output_tokens=int(r.output_tokens or 0),
-            estimated_cost_usd=0.0,  # Marginal cost of a cache hit is $0
+            estimated_cost_usd=0.0,
             retrieval_latency_ms=cache_ms,
             llm_latency_ms=0,
         ),
@@ -134,7 +134,7 @@ def get_or_generate_attribution(
     triggered_rules: list[str] | None = None,
     force_refresh: bool = False,
 ) -> AttributionReport:
-    """Cache-first Pillar 3 + Pillar 4 orchestrator."""
+    """Return a cached attribution if available; otherwise retrieve evidence, synthesize, and persist."""
     if not force_refresh:
         cached = get_cached_attribution(client, event_id)
         if cached is not None:
@@ -154,7 +154,7 @@ def get_or_generate_attribution(
 if __name__ == "__main__":
     bq = get_bq_client()
 
-    # Live end-to-end test on 1 US shock + 1 India shock, plus cache-hit replay check
+    # Smoke test for US and India attributions plus BigQuery cache hit
     live_cases = [
         ("demo_nvda_20260827", "NVDA", date(2026, 8, 27), "POSITIVE", 3.66, ["RULE_1_SHOCK", "VOL_BREAKOUT"]),
         ("demo_rel_20261102", "RELIANCE.NS", date(2026, 11, 2), "POSITIVE", 8.66, ["RULE_1_SHOCK", "VOL_BREAKOUT"]),

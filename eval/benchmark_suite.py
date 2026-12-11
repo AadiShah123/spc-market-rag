@@ -457,7 +457,7 @@ def _write_markdown_report(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Checkpoint 6B: 10-Stock SPC + Live RAG Benchmark Suite")
+    parser = argparse.ArgumentParser(description="10-Stock SPC + Live RAG Benchmark Suite")
     parser.add_argument("--spc-only", action="store_true", help="Run only Part A (10-stock SPC audit, no LLM calls)")
     parser.add_argument("--positives", type=int, default=10, help="Number of positive shock episodes for Part B (default: 10)")
     parser.add_argument("--negatives", type=int, default=10, help="Number of quiet negative-control days for Part B (default: 10)")

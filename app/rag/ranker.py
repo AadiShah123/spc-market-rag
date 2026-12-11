@@ -87,9 +87,8 @@ def chunk_matches_entity(
     entity_tokens: Set[str],
 ) -> bool:
     """
-    Entity-match gate (prepares Layer 1 anti-hallucination bouncer):
-      - Official filings fetched via the company's own CIK / BSE scrip pass automatically.
-      - News items must explicitly mention the ticker or a distinctive company-name token.
+    Require news items to explicitly mention the ticker or a company-name token;
+    official SEC/BSE filings fetched via CIK or scrip code pass automatically.
     """
     if is_official_filing:
         return True

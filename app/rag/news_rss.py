@@ -50,7 +50,7 @@ BLOCKED_SOCIAL_PUBLISHERS: Set[str] = {
     "threads",
 }
 
-# Starter BSE scrip codes for major NSE/BSE blue chips (modular plug-in; soft-falls back to RSS if absent)
+# Starter BSE scrip lookup for major blue chips (falls back to Google News RSS if absent)
 BSE_SCRIP_MAP: Dict[str, str] = {
     "RELIANCE": "500325",
     "TCS": "532540",
@@ -273,10 +273,7 @@ def fetch_bse_announcements(
     window: DateWindow,
     timeout_sec: float = 4.0,
 ) -> Tuple[List[EvidenceDocument], str]:
-    """
-    Modular India BSE Corporate Announcements plug-in.
-    Tight timeout + automatic soft fallback so RSS seamlessly handles any BSE block/miss.
-    """
+    """Fetch BSE Corporate Announcements; falls back to Google News RSS on timeout or missing scrip."""
     base_ticker = ticker.strip().upper().split(".")[0]
     scrip = BSE_SCRIP_MAP.get(base_ticker)
     if not scrip:
